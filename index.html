@@ -249,7 +249,9 @@ ul.plain li{padding:5px 0;border-bottom:1px solid var(--line);min-height:40px;di
 .don-l{display:flex;gap:8px;align-items:center;justify-content:space-between}.don-l input{flex:1;min-width:0}.don-aide{margin:0 10px 4px auto;font-family:var(--body);font-size:var(--t-xs,.8rem);letter-spacing:0;color:var(--muted);font-style:italic;font-variant:normal;text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .objet.choix{width:100%;height:auto;text-align:left;background:transparent;border:none;border-bottom:1px solid var(--line);border-radius:0;font:inherit;color:var(--fg);cursor:pointer;padding:5px 6px}
 .objet.choix.on{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--fg);border-left:3px solid var(--accent)}
-.obj-mj{align-self:center;min-width:0}.conf-x{height:auto;min-height:32px;padding:0 8px;font-size:var(--t-xs,.8rem);white-space:nowrap}
+.obj-mj{align-self:center;min-width:0}
+main.invite{max-width:720px;margin:0 auto}.inv-car{display:flex;justify-content:space-between;gap:6px;margin:4px 0 6px}.inv-car>span{display:flex;flex-direction:column;align-items:center;flex:1}.inv-car b{font-size:1.15rem}
+.inv-aide{font-size:.85rem;margin:2px 0 6px}.inv-txt{font-size:.9rem}.conf-x{height:auto;min-height:32px;padding:0 8px;font-size:var(--t-xs,.8rem);white-space:nowrap}
 .qte b{min-width:2.2ch;text-align:center;font-variant-numeric:tabular-nums lining-nums}
 .obj-ed{display:grid;grid-template-columns:3.4rem 1fr auto;gap:6px;padding-bottom:8px;border-bottom:1px dashed var(--line)}
 .obj-ed input{padding:4px 6px}
@@ -363,7 +365,9 @@ function lireObjet(x){
 }
 function lireObjets(s){return String(s||'').split(/[,\n]+/).map(x=>x.trim()).filter(Boolean).map(lireObjet)}
 const texteObjets=e=>(e.objets||[]).filter(o=>o.nom).map(o=>(num(o.qte)>1?o.qte+' ':'')+o.nom).join(', ');
-function migrer(p){const e=p.etat;e.etats=e.etats||{};e.epuis=e.epuis||0;e.conc=e.conc||'';e.liens=e.liens||{};e.resOv=e.resOv||{};e.sortsPlus=e.sortsPlus||[];e.sortsMoins=e.sortsMoins||[];e.notesL=e.notesL||{};e.nonPrep=e.nonPrep||[];e.avJS=e.avJS||{};e.maitOv=e.maitOv||{};e.statOv=e.statOv||{};e.armesMoins=e.armesMoins||[];
+function migrer(p){if(!p.etat||!p.etat.used)p.etat=Object.assign(initEtat(D(p)),p.etat||{});const e=p.etat;
+  /* personnage invité (fiche faite par le MJ) : attaques et nom suivent toujours la fiche du MJ */
+  if(D(p).invite){const d=D(p);e.armes=armesSrc(d).map(a=>({...a,wid:rid()}));e.nom=d.id.nom||e.nom}e.etats=e.etats||{};e.epuis=e.epuis||0;e.conc=e.conc||'';e.liens=e.liens||{};e.resOv=e.resOv||{};e.sortsPlus=e.sortsPlus||[];e.sortsMoins=e.sortsMoins||[];e.notesL=e.notesL||{};e.nonPrep=e.nonPrep||[];e.avJS=e.avJS||{};e.maitOv=e.maitOv||{};e.statOv=e.statOv||{};e.armesMoins=e.armesMoins||[];
   /* anciennes fiches : on retrouve l'origine AideDD des armes encore identiques à l'export (même nom, dans l'ordre) */
   if(e.armes.some(a=>!a.wid)){const pris=new Set(e.armes.map(a=>a.src).filter(Boolean));
     e.armes.forEach(a=>{if(!a.wid)a.wid=rid();if(a.src||a.auto)return;const x=armesSrc(D(p)).find(x=>x.nom===a.nom&&!pris.has(x.src));if(x){a.src=x.src;pris.add(x.src)}})}
@@ -513,7 +517,7 @@ function ressourcesBrutes(d){
 function ressources(p){
   const d=D(p),e=p.etat,ov=e.resOv||{},{r}=ressourcesBrutes(d),out=[];
   r.forEach(x=>{const o=ov[x.k]||{};if(o.off)return;if(o.max!=null&&o.max!=='')x.max=num(o.max);if(x.max>0)out.push(x)});
-  out.push({k:'dv',nom:'Dés de vie ('+d.combat.dv+')',max:Math.max(1,num(d.id.niveau))});
+  if(!d.invite)out.push({k:'dv',nom:'Dés de vie ('+d.combat.dv+')',max:Math.max(1,num(d.id.niveau))});
   e.ressPerso.forEach((x,i)=>out.push({k:'p:'+x.nom,nom:x.nom,max:x.max,perso:i}));
   return out;
 }
@@ -851,7 +855,7 @@ const grandEcran=()=>GRAND.matches;
 if(GRAND.addEventListener)GRAND.addEventListener('change',()=>{document.documentElement.classList.toggle('grand',GRAND.matches);render()});
 document.documentElement.classList.toggle('grand',GRAND.matches);
 function vuePerso(){
-  const p=P(),d=D(p),e=p.etat;
+  const p=P(),d=D(p),e=p.etat;if(d.invite)return vueInvite(p,d,e);
   /* grand écran : Combat et Caracs toujours visibles, la 3e colonne garde ses onglets (Sorts, Sac, Fiche) */
   const g=grandEcran(),col3=['sorts','sac','fiche'].includes(ui.onglet)?ui.onglet:'sorts';
   const tabs=ONGLETS.filter(([k])=>!g||!['combat','carac'].includes(k)).map(([k,l])=>`<button data-a="onglet" data-o="${k}" aria-current="${g?col3===k:ui.onglet===k}">${l}</button>`).join('');
@@ -869,6 +873,28 @@ function vuePerso(){
     :`<main class="${anim}${ui.edit?' ed':''}">${corps(p,d,e)}</main>`}`;
 }
 
+/* ---------- Personnage invité : fiche simple faite par le MJ (joueur d'un soir) ----------
+   Un seul écran : PV, CA…, attaques, capacités avec leurs cases, ce que je sais faire, sorts (s'il en a), sac.
+   Pas d'onglets, pas de modification, pas de montée de niveau : la fiche se change dans l'app du MJ. */
+function vueInvite(p,d,e){if(ui.edit)ui.edit=false;
+  const pb=num(d.combat.maitrise),sk=[...d.ski].filter(s=>niveau(e,'ski:'+s.id,nivBase(d,s))).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));
+  const js=d.car.filter(c=>maitrise(e,'js:'+c.n,c.jdsM));
+  return `<header class="top"><div class="row"><button data-a="liste" aria-label="Retour à la liste">‹</button>
+    <div class="titre"><h1>${esc(e.nom||'Sans nom')}</h1></div><button data-a="etatsOuvrir" class="${ui.etats?'on':''}">États</button></div></header>
+    ${ui.etats?panneauEtats(p,d,e):''}
+    <main class="invite">
+      <section class="bandeau"><div class="bandeau-id">${d.id.concept?`<div><i>${esc(d.id.concept)}</i></div>`:''}<div class="muted">${esc(d.id.classe)}${d.id.espece?' · '+esc(d.id.espece):''}</div></div>
+        <div class="repos">${[['reposC','Repos court'],['repos','Repos long']].map(([k,l])=>`<button class="${conf===k?'on':''}" data-a="${k}">${conf===k?'Confirmer ?':l}</button>`).join('')}</div></section>
+      ${ongCombat(p,d,e)}
+      <section><h2>Ce que je sais faire</h2>
+        <div class="inv-car">${d.car.map(c=>`<span><span class="lab">${c.n}</span><b>${esc(c.mod)}</b></span>`).join('')}</div>
+        <p class="muted inv-aide">Pour un test : d20 + le modificateur de la caractéristique, + ${pb} si tu maîtrises la compétence.</p>
+        ${sk.length?`<p><b>Compétences :</b> ${sk.map(s=>`${esc(s.nom)} <b>${esc(bonusComp(e,d,s))}</b>`).join(' · ')}</p>`:''}
+        ${js.length?`<p><b>Jets de sauvegarde :</b> ${js.map(c=>`${c.n} <b>${esc(c.jds)}</b>`).join(' · ')}</p>`:''}</section>
+      ${d.sorts&&d.sorts.length?ongSorts(p,d,e):''}
+      ${ongSac(p,d,e)}
+    </main>`;
+}
 function ongCombat(p,d,e){
   const c=d.combat,ed=ui.edit;
   /* CA modifiable (armure, bouclier…) : la valeur saisie remplace celle d'AideDD ; champ vide = valeur d'AideDD */
@@ -887,7 +913,8 @@ function ongCombat(p,d,e){
     :(e.armes.length?`<div class="armes">${e.armes.map((a,i)=>{const v=polyv(a),deg=v&&a.deux?String(a.deg).replace(/\d+d\d+/,v):a.deg;
       return `<div class="arme"><span class="nom">${a.nom?itemLien('arme',a.nom,undefined,deg):'Sans nom'}</span><span class="att">${esc(a.att)}</span>
       <span class="deg">${esc(deg)}${botteHtml(a)}${v?`<button class="btn-s mains${a.deux?' on':''}" data-a="mains" data-i="${i}" aria-pressed="${!!a.deux}" title="Polyvalente : ${esc(v)} à deux mains">${a.deux?'2 mains':'1 main'}</button>`:''}</span></div>`}).join('')}</div>`:'<p class="muted">Aucune arme. Ajoute-en avec Modifier.</p>');
-  const lienRes=r=>r.lien?itemLien(r.lien[0],r.lien[1],r.nom):esc(sansCoche(r.nom));
+  const txtInv=n=>d.invite&&((d.capa.find(x=>norm(propre(sansCoche(x.nom)))===norm(propre(sansCoche(n))))||{}).texte||'');
+  const lienRes=r=>{const t=txtInv(r.nom);return t?`<b>${esc(sansCoche(r.nom))}</b><span class="muted inv-txt"> · ${esc(t)}</span>`:r.lien?itemLien(r.lien[0],r.lien[1],r.nom):esc(sansCoche(r.nom))};
   const res=ed
     ?ressources(p).map(r=>r.k==='dv'?'':`<div class="n n-ed">${esc(sansCoche(r.nom))}${noteEd('res',r.nom)}</div><div class="row res-ed">${r.perso!=null
         ?`<span class="muted">${r.max}</span><button class="x" data-a="supprRes" data-i="${r.perso}" aria-label="Retirer ${esc(r.nom)}">✕</button>`
@@ -899,7 +926,7 @@ function ongCombat(p,d,e){
   /* « Magie de pacte (2 spell slots of level 2) » : les emplacements sont déjà dans l'onglet Sorts, on garde le nom seul */
   const nomCapa=x=>String(x.nom).replace(/\s*\([^)]*spell slots?[^)]*\)/i,'')+(x.max?' ('+x.max+')':'');
   const autres=ed?capas.map(x=>`<div class="capa-ed">${itemLien('capa',x.nom,nomCapa(x))}<button data-a="capaRes" data-n="${esc(nomCapa(x))}" title="Afficher en cases">Cases</button>${noteEd('capa',x.nom)}</div>`).join('')
-    :capas.map(x=>`<li><span>${itemLien('capa',x.nom,nomCapa(x))}${noteLue('capa',x.nom)}</span></li>`).join('');
+    :capas.map(x=>`<li><span>${x.texte?`<b>${esc(propre(x.nom))}</b> · ${esc(x.texte)}`:itemLien('capa',x.nom,nomCapa(x))}${noteLue('capa',x.nom)}</span></li>`).join('');
   return `<section class="card pvcard">
       <div class="pvcol"><div class="lab">Points de vie</div>
         <div class="pv"><button data-a="pv" data-c="pv" data-d="-1" aria-label="Retirer 1 PV">−</button>
@@ -980,7 +1007,7 @@ function ongSac(p,d,e){
           <input class="lien-in note-in" data-f="objets.${i}.desc" value="${esc(o.desc||'')}" placeholder="Description" aria-label="Description">`}</div>`).join('')
       :(e.objets.some(o=>o.nom)?`<div class="objets">${e.objets.map((o,i)=>!o.nom?'':pick?`<button class="objet choix${dn.i===i?' on':''}" data-a="donChoisir" data-i="${i}" aria-pressed="${dn.i===i}"><span class="obj-n">${esc(o.nom)}${o.harmonise?'<span class="harmo">✦</span>':''}${o.desc?`<span class="muted obj-d">${esc(o.desc)}</span>`:''}</span>${num(o.qte)!==1?`<b>${esc(o.qte)}</b>`:''}</button>${dn.i===i?formDon(p,'obj',o):''}`:`<div class="objet"><span class="obj-n"${o.nouveau?` data-neuf="${i}"`:''}>${o.recu&&!o.lien&&!e.liens['objet:'+propre(o.nom)]?esc(o.nom):itemLien('objet',o.nom)}${o.harmonise?'<span class="harmo" title="Harmonisé" aria-label="harmonisé">✦</span>':''}${o.nouveau?'<span class="neuf">nouveau</span>':''}${o.desc?`<span class="muted obj-d">${esc(o.desc)}</span>`:''}</span>${o.compte||num(o.qte)!==1?`<span class="qte"><button data-a="qte" data-i="${i}" data-d="-1" aria-label="Retirer un ${esc(o.nom)}">−</button><b>${esc(o.qte)}</b><button data-a="qte" data-i="${i}" data-d="1" aria-label="Ajouter un ${esc(o.nom)}">+</button></span>`:''}</div>`).join('')}</div>`
         :'<p class="muted">Sac vide. Ajoute des objets avec Modifier.</p>')}</section>
-    <section><h2>Notes</h2>${ed?`<textarea data-f="notes" rows="8" placeholder="Apparence, histoire, quêtes, PNJ…">${esc(e.notes)}</textarea>`:`<div class="texte">${esc(e.notes)||'<span class="muted">Aucune note. Écris-en avec Modifier.</span>'}</div>`}</section>`;
+    ${d.invite&&!e.notes?'':`<section><h2>Notes</h2>${ed?`<textarea data-f="notes" rows="8" placeholder="Apparence, histoire, quêtes, PNJ…">${esc(e.notes)}</textarea>`:`<div class="texte">${esc(e.notes)||'<span class="muted">Aucune note. Écris-en avec Modifier.</span>'}</div>`}</section>`}`;
 }
 
 /* Journal de campagne : seulement les résumés de session écrits par le MJ (le reste de ses notes ne quitte pas le serveur) */
@@ -1283,7 +1310,8 @@ function casesPerso(p){const d=D(p),l=[];
   return l}
 /* Repos court : règles par personnage écrites par le MJ (colonne joueur.repos_court) : {"clé": 1..99 | "tout"}.
    Sans règle : seuls les emplacements de pacte reviennent. Ne touche ni aux PV ni aux dés de vie. */
-function reposCourt(p){const e=p.etat,R=Object.assign({'s:pacte':'tout'},p.reposCourt||{}),noms={},fait=[];
+function reposCourt(p){const e=p.etat,d=D(p),inv={};if(d.invite)d.capa.forEach(x=>{if(x.recup==='court')inv['r:'+norm(propre(sansCoche(x.nom)))]=x.court||'tout'});
+  const R=Object.assign({'s:pacte':'tout'},inv,p.reposCourt||{}),noms={},fait=[];
   casesPerso(p).forEach(x=>noms[x.k]=x.nom);
   Object.entries(R).forEach(([k,v])=>{const u=num(e.used[k]);if(!u||!(k in noms))return;
     const n=v==='tout'?u:Math.min(u,Math.max(0,num(v)));if(!n)return;e.used[k]=u-n;fait.push(noms[k]+(v==='tout'?' au max':' +'+n))});
@@ -1304,6 +1332,9 @@ async function envoyer(id,force){
     if(res.conflit){
       /* le serveur a été modifié ailleurs : la version la plus récente gagne, l'autre reste archivée en ligne */
       const loin=Date.parse(res.maj)||0,ici=p.cloud.modif||0;
+      /* invité : le MJ a changé la fiche ; on prend sa fiche et on garde l'état du téléphone (PV, cases…) */
+      if(D(p).invite&&ici>loin){try{const r=await rpc('j_charger',{p_cle:p.cloud.cle,p_versions:true});if(r&&r.versions&&r.versions.length){p.versions=r.versions;migrer(p);save(false);render()}}catch(er){}
+        enCours.delete(id);return envoyer(id,true)}
       if(ici>loin){enCours.delete(id);return envoyer(id,true)}
       await adopter(id);return;
     }
