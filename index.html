@@ -879,17 +879,12 @@ function vuePerso(){
 function vueInvite(p,d,e){if(ui.edit)ui.edit=false;
   const comp=ui.onglet==='carac',pb=num(d.combat.maitrise);
   const tabs=[['combat','Combat'],['carac','Compétences et sac']].map(([k,l])=>`<button data-a="onglet" data-o="${k}" aria-current="${(k==='carac')===comp}">${l}</button>`).join('');
-  const dot=on=>`<span class="dot${on?' on':''}"></span>`;
-  const combat=`<section class="bandeau"><div class="bandeau-id">${d.id.concept?`<div><i>${esc(d.id.concept)}</i></div>`:''}<div class="muted">${esc(d.id.classe)}${d.id.espece?' · '+esc(d.id.espece):''}</div></div>
-        <div class="repos">${[['reposC','Repos court'],['repos','Repos long']].map(([k,l])=>`<button class="${conf===k?'on':''}" data-a="${k}">${conf===k?'Confirmer ?':l}</button>`).join('')}</div></section>
-      ${ongCombat(p,d,e)}${d.sorts&&d.sorts.length?ongSorts(p,d,e):''}`;
-  const sk=[...d.ski].sort((a,b)=>a.nom.localeCompare(b.nom,'fr')).map(s=>{const L=niveau(e,'ski:'+s.id,nivBase(d,s));return `<div class="skill${L?' maitre':''}"><span>${dot(L)}${esc(s.nom)}</span><b>${esc(bonusComp(e,d,s))}</b></div>`}).join('');
-  const perso=`<section><h2>Caractéristiques</h2>
-        <div class="inv-car">${d.car.map(c=>`<span><span class="lab">${c.n}</span><b>${esc(c.mod)}</b></span>`).join('')}</div>
-        <p class="muted inv-aide">Pour un test : d20 + le bonus de la compétence (ou le modificateur de la caractéristique). Point plein = maîtrisé (+${pb}).</p></section>
-      <section><h2>Jets de sauvegarde</h2><div class="skills">${d.car.map(c=>{const m=maitrise(e,'js:'+c.n,c.jdsM);return `<div class="skill${m?' maitre':''}"><span>${dot(m)}${c.n}</span><b>${esc(c.jds)}</b></div>`}).join('')}</div></section>
-      <section><h2>Compétences</h2><div class="skills">${sk}</div></section>
-      ${ongSac(p,d,e)}`;
+  const combat=`${ongCombat(p,d,e)}${d.sorts&&d.sorts.length?ongSorts(p,d,e):''}`;
+  const perso=`${ongCarac(p,d,e)}
+      <p class="muted inv-aide">Pour un test : d20 + le bonus de la compétence (ou le modificateur de la caractéristique). Point plein = maîtrisé (+${pb}).</p>
+      ${ongSac(p,d,e)}
+      <section class="bandeau"><div class="bandeau-id">${d.id.concept?`<div><i>${esc(d.id.concept)}</i></div>`:''}<div class="muted">${esc(d.id.classe)}${d.id.espece?' · '+esc(d.id.espece):''}</div></div>
+        <div class="repos">${[['reposC','Repos court'],['repos','Repos long']].map(([k,l])=>`<button class="${conf===k?'on':''}" data-a="${k}">${conf===k?'Confirmer ?':l}</button>`).join('')}</div></section>`;
   return `<header class="top"><div class="row"><button data-a="liste" aria-label="Retour à la liste">‹</button>
     <div class="titre"><h1>${esc(e.nom||'Sans nom')}</h1></div><button data-a="etatsOuvrir" class="${ui.etats?'on':''}">États</button></div>
     <nav class="tabs">${tabs}</nav></header>
@@ -952,6 +947,7 @@ function ongCarac(p,d,e){
     return ui.edit?`<button class="dot dot-btn${cl}${x}" data-a="maitrise" data-k="${cle}" data-b="${base}" data-exp="1" aria-label="${t} (toucher pour changer)"></button>`:`<span class="dot${cl}${x}" title="${t}"></span>`};
   const sk=[...d.ski].sort((a,b)=>a.nom.localeCompare(b.nom,'fr')).map(s=>{const B=nivBase(d,s);return `<div class="skill"><span>${pt('ski:'+s.id,B)}${esc(s.nom)}</span><b>${esc(bonusComp(e,d,s))}</b></div>`}).join('');
   const m=d.maitrises,arm=[['L','légères'],['I','intermédiaires'],['Lo','lourdes'],['B','boucliers']].filter(([k])=>m.armures[k]).map(x=>x[1]).join(', ');
+  if(d.invite)return `<div class="cars">${cars}</div><section><h2>Compétences</h2><div class="skills">${sk}</div></section>`;
   return `<div class="cars">${cars}</div>
     <section><h2>Compétences</h2><div class="skills">${sk}</div></section>
     <section><h2>Traits d’espèce</h2>${ui.edit?d.traits.map(t=>itemLien('trait',t)+noteEd('trait',t)).join(''):`<ul class="plain">${d.traits.map(t=>`<li><span>${itemLien('trait',t)}${noteLue('trait',t)}</span></li>`).join('')}</ul>`}</section>
