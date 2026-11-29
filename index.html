@@ -250,8 +250,8 @@ ul.plain li{padding:5px 0;border-bottom:1px solid var(--line);min-height:40px;di
 .objet.choix{width:100%;height:auto;text-align:left;background:transparent;border:none;border-bottom:1px solid var(--line);border-radius:0;font:inherit;color:var(--fg);cursor:pointer;padding:5px 6px}
 .objet.choix.on{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--fg);border-left:3px solid var(--accent)}
 .obj-mj{align-self:center;min-width:0}
-main.invite{max-width:720px;margin:0 auto}.inv-car{display:flex;justify-content:space-between;gap:6px;margin:4px 0 6px}.inv-car>span{display:flex;flex-direction:column;align-items:center;flex:1}.inv-car b{font-size:1.15rem}
-.inv-aide{font-size:.85rem;margin:2px 0 6px}.inv-txt{font-size:.9rem}.conf-x{height:auto;min-height:32px;padding:0 8px;font-size:var(--t-xs,.8rem);white-space:nowrap}
+main.invite{max-width:720px;margin:0 auto}.inv-car{display:flex;justify-content:space-between;gap:6px;margin:4px 0 6px}.inv-car>span{display:flex;flex-direction:column;align-items:center;flex:1}.inv-car b{font-size:var(--t-lg,1.2rem)}
+.invite .skill.maitre{font-weight:600}.inv-aide{font-size:var(--t-sm,.92rem);margin:2px 0 6px}.inv-txt{font-size:var(--t-sm,.92rem)}.conf-x{height:auto;min-height:32px;padding:0 8px;font-size:var(--t-xs,.8rem);white-space:nowrap}
 .qte b{min-width:2.2ch;text-align:center;font-variant-numeric:tabular-nums lining-nums}
 .obj-ed{display:grid;grid-template-columns:3.4rem 1fr auto;gap:6px;padding-bottom:8px;border-bottom:1px dashed var(--line)}
 .obj-ed input{padding:4px 6px}
@@ -877,23 +877,24 @@ function vuePerso(){
    Un seul écran : PV, CA…, attaques, capacités avec leurs cases, ce que je sais faire, sorts (s'il en a), sac.
    Pas d'onglets, pas de modification, pas de montée de niveau : la fiche se change dans l'app du MJ. */
 function vueInvite(p,d,e){if(ui.edit)ui.edit=false;
-  const pb=num(d.combat.maitrise),sk=[...d.ski].filter(s=>niveau(e,'ski:'+s.id,nivBase(d,s))).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));
-  const js=d.car.filter(c=>maitrise(e,'js:'+c.n,c.jdsM));
-  return `<header class="top"><div class="row"><button data-a="liste" aria-label="Retour à la liste">‹</button>
-    <div class="titre"><h1>${esc(e.nom||'Sans nom')}</h1></div><button data-a="etatsOuvrir" class="${ui.etats?'on':''}">États</button></div></header>
-    ${ui.etats?panneauEtats(p,d,e):''}
-    <main class="invite">
-      <section class="bandeau"><div class="bandeau-id">${d.id.concept?`<div><i>${esc(d.id.concept)}</i></div>`:''}<div class="muted">${esc(d.id.classe)}${d.id.espece?' · '+esc(d.id.espece):''}</div></div>
+  const comp=ui.onglet==='carac',pb=num(d.combat.maitrise);
+  const tabs=[['combat','Combat'],['carac','Compétences et sac']].map(([k,l])=>`<button data-a="onglet" data-o="${k}" aria-current="${(k==='carac')===comp}">${l}</button>`).join('');
+  const dot=on=>`<span class="dot${on?' on':''}"></span>`;
+  const combat=`<section class="bandeau"><div class="bandeau-id">${d.id.concept?`<div><i>${esc(d.id.concept)}</i></div>`:''}<div class="muted">${esc(d.id.classe)}${d.id.espece?' · '+esc(d.id.espece):''}</div></div>
         <div class="repos">${[['reposC','Repos court'],['repos','Repos long']].map(([k,l])=>`<button class="${conf===k?'on':''}" data-a="${k}">${conf===k?'Confirmer ?':l}</button>`).join('')}</div></section>
-      ${ongCombat(p,d,e)}
-      <section><h2>Ce que je sais faire</h2>
+      ${ongCombat(p,d,e)}${d.sorts&&d.sorts.length?ongSorts(p,d,e):''}`;
+  const sk=[...d.ski].sort((a,b)=>a.nom.localeCompare(b.nom,'fr')).map(s=>{const L=niveau(e,'ski:'+s.id,nivBase(d,s));return `<div class="skill${L?' maitre':''}"><span>${dot(L)}${esc(s.nom)}</span><b>${esc(bonusComp(e,d,s))}</b></div>`}).join('');
+  const perso=`<section><h2>Caractéristiques</h2>
         <div class="inv-car">${d.car.map(c=>`<span><span class="lab">${c.n}</span><b>${esc(c.mod)}</b></span>`).join('')}</div>
-        <p class="muted inv-aide">Pour un test : d20 + le modificateur de la caractéristique, + ${pb} si tu maîtrises la compétence.</p>
-        ${sk.length?`<p><b>Compétences :</b> ${sk.map(s=>`${esc(s.nom)} <b>${esc(bonusComp(e,d,s))}</b>`).join(' · ')}</p>`:''}
-        ${js.length?`<p><b>Jets de sauvegarde :</b> ${js.map(c=>`${c.n} <b>${esc(c.jds)}</b>`).join(' · ')}</p>`:''}</section>
-      ${d.sorts&&d.sorts.length?ongSorts(p,d,e):''}
-      ${ongSac(p,d,e)}
-    </main>`;
+        <p class="muted inv-aide">Pour un test : d20 + le bonus de la compétence (ou le modificateur de la caractéristique). Point plein = maîtrisé (+${pb}).</p></section>
+      <section><h2>Jets de sauvegarde</h2><div class="skills">${d.car.map(c=>{const m=maitrise(e,'js:'+c.n,c.jdsM);return `<div class="skill${m?' maitre':''}"><span>${dot(m)}${c.n}</span><b>${esc(c.jds)}</b></div>`}).join('')}</div></section>
+      <section><h2>Compétences</h2><div class="skills">${sk}</div></section>
+      ${ongSac(p,d,e)}`;
+  return `<header class="top"><div class="row"><button data-a="liste" aria-label="Retour à la liste">‹</button>
+    <div class="titre"><h1>${esc(e.nom||'Sans nom')}</h1></div><button data-a="etatsOuvrir" class="${ui.etats?'on':''}">États</button></div>
+    <nav class="tabs">${tabs}</nav></header>
+    ${ui.etats?panneauEtats(p,d,e):''}
+    <main class="invite ${anim}">${comp?perso:combat}</main>`;
 }
 function ongCombat(p,d,e){
   const c=d.combat,ed=ui.edit;
@@ -1074,6 +1075,7 @@ async function copier(t){
 }
 function changerOnglet(sens){
   quitterSac();
+  if(P()&&D(P()).invite){ui.onglet=ui.onglet==='carac'?'combat':'carac';anim=sens>0?'in-g':'in-d';save();render();window.scrollTo(0,0);return}
   const i=ONGLETS.findIndex(o=>o[0]===ui.onglet),n=ONGLETS.length;
   ui.onglet=ONGLETS[(i+sens+n)%n][0];confirmSuppr=false;conf='';majTexte='';anim=sens>0?'in-g':'in-d';
   save();render();window.scrollTo(0,0);
